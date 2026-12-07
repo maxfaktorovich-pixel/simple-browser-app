@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Простой Браузер</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f5f5; height: 100vh; display: flex; flex-direction: column; }
+  .toolbar { background: #fff; border-bottom: 1px solid #ddd; padding: 8px 12px; display: flex; gap: 8px; align-items: center; }
+  button { background: #f0f0f0; border: 1px solid #ccc; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
+  button:hover { background: #e0e0e0; }
+  input[type="text"] { flex: 1; padding: 8px 12px; border: 1px solid #ccc; border-radius: 20px; font-size: 14px; outline: none; }
+  input:focus { border-color: #1a73e8; }
+  #browser { flex: 1; border: none; width: 100%; background: white; }
+  .status { padding: 4px 12px; font-size: 12px; color: #666; background: #fafafa; border-top: 1px solid #eee; }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <button onclick="goBack()">←</button>
+    <button onclick="goForward()">→</button>
+    <button onclick="reload()">⟳</button>
+    <input type="text" id="url" placeholder="Введите адрес (например, example.com)" onkeydown="if(event.key==='Enter') go()">
+    <button onclick="go()" style="background:#1a73e8;color:white;border:none;">Перейти</button>
+  </div>
+  <iframe id="browser" sandbox="allow-scripts allow-same-origin allow-forms" src="https://example.com"></iframe>
+  <div class="status" id="status">Готово</div>
+
+<script>
+const iframe = document.getElementById('browser');
+const urlInput = document.getElementById('url');
+const status = document.getElementById('status');
+
+function normalizeUrl(url) {
+  if (!url) return 'https://example.com';
+  url = url.trim();
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    if (url.includes('.') || url.includes('localhost')) {
+      url = 'https://' + url;
+    } else {
+      // Поиск через Google
+      url = 'https://www.google.com/search?q=' + encodeURIComponent(url);
+    }
+  }
+  return url;
+}
+
+function go() {
+  const url = normalizeUrl(urlInput.value);
+  status.textContent = 'Загрузка...';
+  iframe.src = url;
+  urlInput.value = url;
+}
+
+function goBack() {
+  try { iframe.contentWindow.history.back(); } catch(e) { status.textContent = 'Нельзя вернуться'; }
+}
+
+function goForward() {
+  try { iframe.contentWindow.history.forward(); } catch(e) { status.textContent = 'Нельзя вперёд'; }
+}
+
+function reload() {
+  iframe.src = iframe.src;
+  status.textContent = 'Обновление...';
+}
+
+iframe.onload = () => {
+  try {
+    const current = iframe.contentWindow.location.href;
+    if (current && current !== 'about:blank') {
+      urlInput.value = current;
+      status.textContent = 'Загружено';
+    }
+  } catch(e) {
+    status.textContent = 'Загружено (ограниченный доступ)';
+  }
+};
+
+// Начальный адрес
+urlInput.value = 'https://example.com';
+</script>
+</body>
+</html>
