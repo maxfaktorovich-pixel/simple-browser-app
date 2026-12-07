@@ -27,7 +27,7 @@
     <button onclick="goBack()">←</button>
     <button onclick="goForward()">→</button>
     <button onclick="reload()">⟳</button>
-    <input type="text" id="url" placeholder="Адрес сайта или запрос (напр. example.com или коты)" onkeydown="if(event.key==='Enter') go()">
+    <input type="text" id="url" placeholder="Адрес сайта или запрос (напр. example.com или погода)" onkeydown="if(event.key==='Enter') go()">
     <button onclick="go()" style="background:#1a73e8;color:white;border:none;">Перейти / Искать</button>
     <button id="openNew" onclick="openInNew()">Открыть в новом окне</button>
     <button id="installBtn">Установить</button>
@@ -70,25 +70,41 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(err => console.log('SW failed', err));
 }
 
-function normalizeUrl(input) {
-  if (!input) return 'https://example.com';
-  let url = input.trim();
-  if (!url.startsWith('http://') && !url.startsWith('https://')) {
-    if (url.includes('.') && !url.includes(' ')) {
-      url = 'https://' + url;
-    } else {
-      url = 'https://duckduckgo.com/html/?q=' + encodeURIComponent(url);
-    }
-  }
-  return url;
+function isSearchQuery(input) {
+  const trimmed = input.trim();
+  return trimmed && !trimmed.startsWith('http') && !(trimmed.includes('.') && !trimmed.includes(' '));
 }
 
 function go() {
-  const url = normalizeUrl(urlInput.value);
+  const input = urlInput.value.trim();
+  if (!input) return;
+
+  if (isSearchQuery(input)) {
+    // Поиск открываем в новом окне (поисковики блокируют iframe)
+    const searchUrl = 'https://duckduckgo.com/?q=' + encodeURIComponent(input);
+    window.open(searchUrl, '_blank');
+    status.textContent = 'Поиск открыт в новом окне: ' + input;
+    // Показываем подсказку в iframe
+    iframe.srcdoc = `<html><body style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f9f9f9;color:#555;">
+      <div style="text-align:center">
+        <h2>Поиск: «${input.replace(/</g,'<')}»</h2>
+        <p>Результаты открыты в новом окне.</p>
+        <p style="font-size:14px;color:#888">Большинство поисковиков не разрешают открытие внутри приложения.</p>
+      </div>
+    </body></html>`;
+    currentUrl = searchUrl;
+    return;
+  }
+
+  // Обычный сайт
+  let url = input;
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    url = 'https://' + url;
+  }
   currentUrl = url;
   status.textContent = 'Загрузка...';
   iframe.src = url;
-  urlInput.value = url.startsWith('https://duckduckgo.com') ? urlInput.value : url;
+  urlInput.value = url;
 }
 
 function openInNew() {
@@ -114,11 +130,9 @@ function reload() {
 iframe.onload = () => {
   try {
     const current = iframe.contentWindow.location.href;
-    if (current && current !== 'about:blank') {
+    if (current && current !== 'about:blank' && !iframe.srcdoc) {
       currentUrl = current;
-      if (!current.includes('duckduckgo.com')) {
-        urlInput.value = current;
-      }
+      urlInput.value = current;
       status.textContent = 'Загружено';
     }
   } catch(e) {
